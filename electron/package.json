@@ -12,6 +12,6 @@
     "devDependencies": {
         "@electron/packager": "^20.3.0",
         "electron": "^44.6.0",
-        "x4js": "2.3"
+        "x4js": "^2.3.31"
     }
 }

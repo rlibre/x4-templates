@@ -5,6 +5,7 @@
 		"moduleResolution": "Bundler",
 		"strict": true,
 		"strictNullChecks": false,
+		"experimentalDecorators": true,
 		"skipLibCheck": true
 	},
 	"include": [
