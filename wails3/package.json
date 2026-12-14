@@ -1,0 +1,12 @@
+{
+    "name": "x4-wails3",
+    "version": "1.0.0",
+    "private": true,
+    "scripts": {
+        "dev": "node scripts/dev.mjs",
+        "build": "node scripts/build.mjs"
+    },
+    "devDependencies": {
+        "x4js": "^2.3.36"
+    }
+}

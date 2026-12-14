@@ -7,43 +7,70 @@ import path from "node:path";
 import { spawn, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 
-const root = process.cwd();
-const require = createRequire(path.join(root, "package.json"));
+const ROOT = process.cwd();         // the project folder: npm runs the scripts there
+const require = createRequire(path.join(ROOT, "package.json"));
 
 // Run with the current node, without a shell: a child started through a
 // shell is not stopped with it on Windows and keeps the port busy.
-const x4js = path.join(root, "node_modules", "x4js", "bin", "x4js.mjs");
+const X4JS = path.join(ROOT, "node_modules", "x4js", "bin", "x4js.mjs");
 
 // From node, the electron package is the path of its executable.
-const electron = require("electron");
+const ELECTRON = require("electron");
 
+/**
+ * The address of the dev server, from x4.config.json; throws when it
+ * sets no port, since Electron must know where to connect.
+ */
 function readDevAddress() {
-    const config = JSON.parse(fs.readFileSync(path.join(root, "x4.config.json"), "utf8"));
-    const host = config.dev?.host ?? "127.0.0.1";
-    const port = config.dev?.port;
-    if (!port)
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, "x4.config.json"), "utf8"));
+
+    // the host and the port of the dev section; the host of x4js by default
+    let host = "127.0.0.1";
+    let port = undefined;
+    if (config.dev) {
+        host = config.dev.host ?? host;
+        port = config.dev.port;
+    }
+
+    // without a port, x4js picks one Electron cannot know
+    if (!port) {
         throw new Error("x4.config.json must set dev.port: Electron needs to know where to connect");
+    }
+
     return { host, port };
 }
 
+/**
+ * Resolves once a server accepts connections on host:port, tried every
+ * 150 ms; rejects after timeout ms.
+ */
 function waitForServer(host, port, timeout = 30000) {
     const deadline = Date.now() + timeout;
 
     return new Promise((resolve, reject) => {
+        /**
+         * One connection attempt; tries again later on failure.
+         */
         function attempt() {
             const socket = net.connect(port, host);
 
+            // the server answers: it is ready
             socket.once("connect", () => {
                 socket.destroy();
                 resolve();
             });
 
+            // not yet: again in 150 ms, until the deadline
             socket.once("error", () => {
                 socket.destroy();
-                if (Date.now() > deadline)
+
+                const isLate = Date.now() > deadline;
+                if (isLate) {
                     reject(new Error(`Dev server not reachable on ${host}:${port}`));
-                else
+                }
+                else {
                     setTimeout(attempt, 150);
+                }
             });
         }
 
@@ -51,32 +78,49 @@ function waitForServer(host, port, timeout = 30000) {
     });
 }
 
+// where the dev server will listen
 const { host, port } = readDevAddress();
 
-const built = spawnSync(process.execPath, [x4js, "build", "--debug", "--config", "x4.desktop.json"], {
-    cwd: root,
+// the desktop shell (main process and preload), once
+const built = spawnSync(process.execPath, [X4JS, "build", "--debug", "--config", "x4.desktop.json"], {
+    cwd: ROOT,
     stdio: "inherit",
 });
-if (built.status !== 0)
+
+const buildFailed = built.status !== 0;
+if (buildFailed) {
     process.exit(built.status ?? 1);
+}
 
-const server = spawn(process.execPath, [x4js, "dev"], {
-    cwd: root,
+// the dev server: rebuilds the interface at each change and tells the
+// page to reload
+const server = spawn(process.execPath, [X4JS, "dev"], {
+    cwd: ROOT,
     stdio: "inherit",
 });
 
-let desktop;
+let desktop = undefined;    // the running Electron, once the server is up
 
+/**
+ * Stops the server and Electron, then this script with code.
+ */
 function stop(code) {
     server.kill();
-    desktop?.kill();
+    if (desktop) {
+        desktop.kill();
+    }
+
     process.exit(code);
 }
 
+// the server stopped by itself (an error): the rest stops with it
 server.once("exit", (code) => stop(code ?? 1));
+
+// Ctrl+C or a kill: everything stops
 process.once("SIGINT", () => stop(0));
 process.once("SIGTERM", () => stop(0));
 
+// Electron starts once the server answers
 try {
     await waitForServer(host, port);
 }
@@ -85,8 +129,9 @@ catch (error) {
     stop(1);
 }
 
-desktop = spawn(electron, ["."], {
-    cwd: root,
+// X4_DEV_URL: desktop/main.ts loads the page from the dev server
+desktop = spawn(ELECTRON, ["."], {
+    cwd: ROOT,
     stdio: "inherit",
     env: {
         ...process.env,
@@ -94,4 +139,5 @@ desktop = spawn(electron, ["."], {
     },
 });
 
+// quitting Electron ends the command
 desktop.once("exit", (code) => stop(code ?? 0));

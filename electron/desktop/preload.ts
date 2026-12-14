@@ -4,6 +4,8 @@
 import { contextBridge, ipcRenderer } from "electron";
 import type { Host } from "../src/host";
 
+// each method of Host, forwarded to the request of the same name in
+// desktop/main.ts
 const host: Host = {
     getInfo: () => ipcRenderer.invoke("host:getInfo"),
     openTextFile: () => ipcRenderer.invoke("host:openTextFile"),

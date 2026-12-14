@@ -78,9 +78,11 @@ var project = readProject()
 // projectConfig names the few keys of wails.json this program uses.
 // Keys that are not listed are ignored: add a field to read another one.
 type projectConfig struct {
-	Name string `json:"name"`
+	Name string `json:"name"` // the name of the application
+
+	// the info section: the version of the application
 	Info struct {
-		ProductVersion string `json:"productVersion"`
+		ProductVersion string `json:"productVersion"` // its version, "1.0.0"
 	} `json:"info"`
 }
 
@@ -89,26 +91,31 @@ type projectConfig struct {
 // the build, never later on the machine of a user.
 func readProject() projectConfig {
 	var config projectConfig
-	if err := json.Unmarshal(projectFile, &config); err != nil {
+	err := json.Unmarshal(projectFile, &config)
+	if err != nil {
 		panic("wails.json: " + err.Error())
 	}
+
 	return config
 }
 
 // wailsVersion returns the version of the Wails module the application
-// was built with ("v2.16.0"). The Go compiler records the modules of a
+// was built with ("v2.17.2"). The Go compiler records the modules of a
 // build in the executable: nothing has to be kept in sync by hand. It
 // returns an empty text if that record is missing.
 func wailsVersion() string {
-	info, ok := debug.ReadBuildInfo()
-	if !ok {
+	info, hasInfo := debug.ReadBuildInfo()
+	if !hasInfo {
 		return ""
 	}
+
 	for _, dep := range info.Deps {
-		if dep.Path == "github.com/wailsapp/wails/v2" {
+		isWails := dep.Path == "github.com/wailsapp/wails/v2"
+		if isWails {
 			return dep.Version
 		}
 	}
+
 	return ""
 }
 
@@ -121,6 +128,7 @@ type App struct {
 	ctx context.Context
 }
 
+// NewApp creates the App given to Wails in main.go.
 func NewApp() *App {
 	return &App{}
 }
@@ -144,10 +152,10 @@ func (a *App) startup(ctx context.Context) {
 // HostInfo is the answer of GetInfo. Its shape is repeated by hand in
 // src/host.ts: a field added here must be added there.
 type HostInfo struct {
-	Name     string `json:"name"`
-	Version  string `json:"version"`
-	Runtime  string `json:"runtime"`
-	Platform string `json:"platform"`
+	Name     string `json:"name"`     // the name of the application
+	Version  string `json:"version"`  // its version
+	Runtime  string `json:"runtime"`  // "Wails v2.17.2"
+	Platform string `json:"platform"` // "windows", "darwin" (macOS) or "linux"
 }
 
 // GetInfo describes the application and what it runs on.
@@ -164,8 +172,8 @@ func (a *App) GetInfo() HostInfo {
 
 // TextFile is a file read by OpenTextFile: where it is, and its content.
 type TextFile struct {
-	Path string `json:"path"`
-	Text string `json:"text"`
+	Path string `json:"path"` // the full path of the file
+	Text string `json:"text"` // its content
 }
 
 // OpenTextFile asks the user for a file with the dialog of the system,
@@ -189,16 +197,19 @@ type TextFile struct {
 // documents, not for a file of several hundred megabytes. Its bytes are
 // taken as UTF-8; those that are not arrive as the replacement character.
 func (a *App) OpenTextFile() (*TextFile, error) {
+	// the dialog of the system; a failure of the dialog rejects the call
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{})
 	if err != nil {
 		return nil, err
 	}
 
 	// an empty path without error is how the dialog reports a cancellation
-	if path == "" {
+	isCancelled := path == ""
+	if isCancelled {
 		return nil, nil
 	}
 
+	// the file chosen, whole; a file that cannot be read rejects the call
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err

@@ -1,3 +1,5 @@
+// The interface: a header, an empty body and a status bar with a clock.
+
 import {
     Application,
     ComponentProps,
@@ -13,11 +15,17 @@ import icons from "./icons";
 import "./main.scss";
 
 interface AppHeaderProps extends ComponentProps {
-    icon: string;
-    title: string;
+    icon: string;           // the id of the icon, from icons.ts
+    title: string;          // the title shown next to it
 }
 
+/**
+ * The title line of the window: an icon and a title.
+ */
 class AppHeader extends HBox<AppHeaderProps> {
+    /**
+     * Builds the icon and the title given in props.
+     */
     constructor(props: AppHeaderProps) {
         super(props);
 
@@ -35,11 +43,17 @@ class AppHeader extends HBox<AppHeaderProps> {
     }
 }
 
+/**
+ * The bottom line: the date and the time.
+ */
 class StatusBar extends HBox {
     declare refs: {
-        clock: Label,
+        clock: Label,       // the date and time, updated each second
     };
 
+    /**
+     * Builds the clock and starts it.
+     */
     constructor() {
         super({});
 
@@ -48,27 +62,37 @@ class StatusBar extends HBox {
 
             this.refs.clock = new Label({
                 cls: "clock",
-				icon: icons.clock
+                icon: icons.clock,
             }),
         ]);
 
-        this.updateClock();
+        // filled at once
+        this._updateClock();
 
+        // then each second
         this.setInterval("clock", 1000, () => {
-            this.updateClock();
+            this._updateClock();
         });
     }
 
-    private updateClock() {
-		const now = new Date( );
+    /**
+     * Shows the current date and time.
+     */
+    private _updateClock() {
+        const now = new Date();
         this.refs.clock.setText(
-            formatIntlDate( now, "j d o H:I:S")
+            formatIntlDate(now, "j d o H:I:S")
         );
     }
 }
 
-
+/**
+ * The whole window: the header, the body and the status bar.
+ */
 class MainView extends VBox {
+    /**
+     * Builds the three parts, from top to bottom.
+     */
     constructor() {
         super({
             cls: "app",
@@ -77,7 +101,7 @@ class MainView extends VBox {
         this.setContent([
             new AppHeader({
                 icon: icons.app,
-				title: "Basic application",
+                title: "Basic application",
             }),
 
             new VBox({
@@ -90,8 +114,13 @@ class MainView extends VBox {
     }
 }
 
-
+/**
+ * The application: shows the main view.
+ */
 class App extends Application {
+    /**
+     * Creates the application and its main view.
+     */
     constructor() {
         super({});
 
@@ -100,6 +129,5 @@ class App extends Application {
         );
     }
 }
-
 
 new App();

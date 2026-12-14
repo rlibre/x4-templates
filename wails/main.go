@@ -44,6 +44,8 @@ import (
 //go:embed all:bin
 var assets embed.FS
 
+// main creates the window, binds App to the interface, and runs the
+// application until the window is closed.
 func main() {
 	// One App for the whole life of the program. It is created before the
 	// window: it must not touch the Wails runtime yet (see App.startup).
@@ -51,7 +53,10 @@ func main() {
 
 	// Run creates the application and executes it: it returns when the
 	// application ends, or at once with an error if it could not start.
-	// Code placed after it does not run at startup.
+	// Code placed after it does not run at startup. `wails build` links
+	// the Windows executable without console, so the error is not shown
+	// there; it is with `wails dev`, and in a build made with -debug or
+	// -windowsconsole.
 	err := wails.Run(&options.App{
 		Title: project.Name,
 
@@ -93,11 +98,6 @@ func main() {
 			app,
 		},
 	})
-
-	// The application could not start. `wails build` links the Windows
-	// executable without console, so this message is not shown there;
-	// it is with `wails dev`, and in a build made with -debug or
-	// -windowsconsole.
 	if err != nil {
 		println("Error:", err.Error())
 	}
